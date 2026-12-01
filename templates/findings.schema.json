@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "code-review-pro V1 审查结果",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "coverage", "findings"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string", "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"},
+    "coverage": {"type": "array", "items": {"$ref": "#/$defs/coverage"}},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "rechecks": {"type": "array", "items": {"$ref": "#/$defs/recheck"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"},
+    "entry_id": {"type": "string", "pattern": "^t[0-9]{3,}-[0-9]{6,}$"},
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry_id", "status", "note"],
+      "properties": {
+        "entry_id": {"$ref": "#/$defs/entry_id"},
+        "status": {"enum": ["reviewed", "skipped"]},
+        "note": {"$ref": "#/$defs/text"}
+      }
+    },
+    "recheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "note"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^prev-[0-9]{4,}$"},
+        "status": {"enum": ["pending", "open", "fixed", "out_of_scope", "unverified"]},
+        "note": {"type": "string", "maxLength": 4000},
+        "current": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entry_id", "title"],
+          "properties": {
+            "entry_id": {"$ref": "#/$defs/entry_id"},
+            "title": {"allOf": [{"$ref": "#/$defs/text"}, {"maxLength": 200}]}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "pending"}}},
+          "then": {"properties": {"note": {"const": ""}}},
+          "else": {"properties": {"note": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"required": ["current"]},
+          "then": {"properties": {"status": {"const": "open"}}}
+        }
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry_id", "side", "path", "severity", "category", "title",
+                   "impact", "evidence", "recommendation", "verification"],
+      "properties": {
+        "entry_id": {"$ref": "#/$defs/entry_id"},
+        "side": {"enum": ["old", "new", "file"]},
+        "path": {"type": "string", "minLength": 1},
+        "start_line": {"type": "integer", "minimum": 1},
+        "end_line": {"type": "integer", "minimum": 1},
+        "severity": {"enum": ["P0", "P1", "P2", "P3"]},
+        "category": {"enum": ["bug", "correctness", "security", "performance", "reliability",
+                              "accessibility", "compatibility", "data", "testing", "team"]},
+        "title": {"allOf": [{"$ref": "#/$defs/text"}, {"maxLength": 200}]},
+        "impact": {"$ref": "#/$defs/text"},
+        "evidence": {"$ref": "#/$defs/text"},
+        "recommendation": {"$ref": "#/$defs/text"},
+        "verification": {"$ref": "#/$defs/text"}
+      },
+      "if": {"properties": {"side": {"const": "file"}}},
+      "then": {"not": {"anyOf": [{"required": ["start_line"]}, {"required": ["end_line"]}]}},
+      "else": {"required": ["start_line", "end_line"]}
+    }
+  }
+}
